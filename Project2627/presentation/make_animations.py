@@ -339,7 +339,7 @@ def animate_harmonic(X, X0, out, fps=30, periods=2, gif=False):
 # ----------------------------------------------------------------------------
 # 3. Réponse temporelle sur le profil de route
 # ----------------------------------------------------------------------------
-def animate_response(t, x, x0, out, fps=30, speed=1.0, gif=False,
+def animate_response(t, x, x0, out, fps=30, speed=1.0, gif=False, scale=None,
                      pos=None, road_x=None, road_w=None):
     """
     Réponse temporelle déjà calculée (dans le notebook).
@@ -350,7 +350,7 @@ def animate_response(t, x, x0, out, fps=30, speed=1.0, gif=False,
     road_x, road_w : profil de route w_road(x) [m].
     """
     t, x, x0 = np.asarray(t), np.real(np.asarray(x)), np.real(np.asarray(x0))
-    s = display_scale(x, x0)
+    s = display_scale(x, x0) if scale is None else scale
     frames = np.searchsorted(t, np.arange(t[0], t[-1], speed / fps))
     with_road = pos is not None
 
@@ -531,10 +531,10 @@ def make_time(outdir, fps, gif, speed):
                           (f"ralentie ×{1 / speed:g}" if speed < 1 else f"accélérée ×{speed:g}"))
         + " (option `--speed` du script).",
         "- Voiture **et** route sont amplifiées du **même** facteur N (`deplacements-xN`) : "
-        "les rapports d'amplitude entre route, roues et caisse sont respectés. N est choisi "
-        "pour que le plus grand déplacement de la vidéo soit bien visible, il change donc "
-        "avec la vitesse : comparer les vidéos entre elles se fait avec les valeurs ci-dessous, "
-        "pas à l'œil.",
+        "les rapports d'amplitude entre route, roues et caisse sont respectés. N est **le même pour "
+        "les trois vitesses** : les vidéos se comparent directement à l'œil, côte à côte. N est choisi "
+        "pour que le plus grand déplacement de l'ensemble des trois vidéos tienne à l'écran ; "
+        "à grande vitesse la caisse bouge donc peu, ce qui est le résultat recherché.",
         "- Panneau du bas : profil `w_road` réel (non amplifié par rapport à lui-même, axe vertical "
         "en mm, de "
         f"{w_road.min() * 1e3:.1f} à {w_road.max() * 1e3:.1f} mm) sur ±3,6 m autour du centre de la voiture ; "
@@ -544,10 +544,12 @@ def make_time(outdir, fps, gif, speed):
         "| Fichier | v [m/s] | Amplification | max roue 1 | max roue 2 | max caisse x3 | max rotation q3 | max route |",
         "|---|---|---|---|---|---|---|---|",
     ]
+    # facteur commun aux trois vitesses : le plus grand déplacement de toutes les vidéos tient à l'écran
+    common = min(display_scale(r["X_t"][k], x0) for k in range(len(v)))
     for s, vs in enumerate(v):
         ts = r["t"][s, :N]
         tmp = d / "_en_cours.mp4"
-        amp = animate_response(ts, r["X_t"][s], x0, tmp, fps=fps, speed=speed, gif=gif,
+        amp = animate_response(ts, r["X_t"][s], x0, tmp, fps=fps, speed=speed, gif=gif, scale=common,
                                pos=x_road[:N], road_x=x_road, road_w=w_road)
         name = f"reponse-route_v{vs:02.0f}ms_{lecture}_deplacements-x{amp:.0f}_duree{(ts[-1] - ts[0]) / speed:.0f}s"
         for ext in (".mp4", ".gif"):
